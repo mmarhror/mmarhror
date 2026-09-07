@@ -4,7 +4,7 @@
 const mmarhror = {
   name: "Mohammed Marhror",
 
-  languages: ["Rust", "Go", "JavaScript", "TypeScript"],
+  languages: ["Rust", "Go", "Java", "JavaScript", "TypeScript"],
 
   interestedIn: [
     "systems programming",
