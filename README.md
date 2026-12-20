@@ -4,25 +4,26 @@
 const mmarhror = {
   name: "Mohammed Marhror",
 
-  languages: ["Rust", "Go", "Java", "JavaScript", "TypeScript"],
+  languages: ["Java", "TypeScript", "Go", "Rust", "Bash"],
 
   interestedIn: [
+    "full-stack development",
+    "backend architecture",
+    "DevOps",
+    "UI/UX & design",
     "systems programming",
     "Unix",
-    "backend development",
-    "algorithms",
-    "web development",
   ],
 
   technologies: {
-    systems: ["Rust", "C", "Linux"],
-    backend: ["Go", "Node.js"],
-    frontend: ["JavaScript", "TypeScript", "Next.js"],
-    databases: ["SQLite", "PostgreSQL"],
-    tools: ["Git", "Docker"],
+    backend: ["Spring Boot", "Spring Security", "Go", "Node.js"],
+    frontend: ["Next.js", "React", "Angular", "TypeScript", "Tailwind CSS"],
+    systems: ["Rust", "Tauri", "Linux"],
+    databases: ["PostgreSQL", "SQLite", "Redis"],
+    devops: ["Docker", "Bash", "Git", "Vercel"],
   },
 
-  currentlyLearning: ["Rust", "systems programming", "software architecture"],
+  currentlyLearning: ["DevOps", "Kubernetes", "software architecture", "Rust"],
 
   motto: "Making computers do things.",
 };
