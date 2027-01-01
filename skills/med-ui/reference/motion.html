@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motion lab</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(oklch(96.5% .004 250), oklch(16% .006 250));
+    --surface: light-dark(oklch(100% 0 0), oklch(22% .007 250));
+    --raised: light-dark(oklch(94% .005 250), oklch(29% .008 250));
+    --ink: light-dark(oklch(20% .01 250), oklch(96% .004 250));
+    --muted: light-dark(oklch(48% .012 250), oklch(74% .01 250));
+    --line: light-dark(oklch(88% .006 250), oklch(34% .009 250));
+    --accent: light-dark(oklch(53% .19 255), oklch(56% .18 255));
+    --good: light-dark(oklch(56% .15 150), oklch(74% .16 150));
+    --bad: light-dark(oklch(53% .2 25), oklch(72% .16 25));
+    --heart: oklch(62% .23 20);
+    /* The approved feel. --spring has no bounce; --pop overshoots by 1.5% and is for small icons only. */
+    --spring-ms: 518ms;
+    --spring: linear(0, 0.058, 0.182, 0.324, 0.459, 0.577, 0.675, 0.754, 0.815, 0.863, 0.899, 0.926, 0.946, 0.961, 0.972, 0.98, 0.985, 0.99, 0.993, 0.995, 0.996, 0.997, 0.998, 0.999, 1);
+    --pop-ms: 553ms;
+    --pop: linear(0, 0.053, 0.175, 0.324, 0.473, 0.609, 0.723, 0.814, 0.883, 0.934, 0.968, 0.991, 1.005, 1.012, 1.015, 1.015, 1.014, 1.012, 1.009, 1.007, 1.005, 1.004, 1.002, 1.001, 1);
+    --slow: 1;
+    --move: calc(var(--spring-ms) * var(--slow)) var(--spring);
+    --bounce: calc(var(--pop-ms) * var(--slow)) var(--pop);
+    --fade: calc(160ms * var(--slow)) ease-out;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font: 400 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    padding: max(32px, env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom));
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  header, main { max-width: 1120px; margin-inline: auto; }
+  h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  header p { color: var(--muted); margin-top: 8px; max-width: 56ch; }
+  #reduced { color: var(--bad); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+  .card { background: var(--surface); border-radius: 20px; padding: 16px; min-width: 0; }
+  .card-head { display: flex; align-items: center; gap: 8px; }
+  .card-head h2 { font-size: 17px; line-height: 1.3; font-weight: 600; flex: 1; }
+  .play { min-width: 60px; min-height: 44px; color: light-dark(var(--accent), oklch(74% .13 250)); font-weight: 600; border-radius: 12px; }
+  .hint { color: var(--muted); font-size: 14px; }
+  .stage { position: relative; height: 232px; display: grid; place-items: center; }
+
+  .field input::placeholder { color: var(--muted); opacity: 1; }
+  #slow { position: fixed; z-index: 20; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); min-height: 46px; padding-inline: 20px; border-radius: 23px; background: var(--ink); color: var(--surface); font-weight: 600; }
+  #slow[aria-pressed=true] { background: var(--accent); color: white; }
+
+  /* Shared by the demos */
+  .button { min-height: 48px; padding-inline: 24px; border-radius: 24px; background: var(--ink); color: var(--surface); font-weight: 600; transition: transform var(--move); }
+  .button:active { transform: scale(.96); transition-duration: 80ms; }
+  .stack { display: grid; justify-items: center; gap: 20px; }
+  .swap { display: inline-grid; justify-items: center; }
+  .swap > * { grid-area: 1 / 1; white-space: pre; }
+  .field { position: relative; width: min(260px, 100%); }
+  .field input { width: 100%; height: 50px; padding: 0 48px 0 16px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); transition: border-color var(--fade); }
+
+  /* 1 */
+  .tilt { width: 150px; height: 196px; perspective: 700px; touch-action: pan-y; }
+  .tilt div { position: relative; height: 100%; border-radius: 18px; overflow: hidden; padding: 16px; display: flex; align-items: end; color: white; font-weight: 600; line-height: 1.25; background: linear-gradient(160deg, oklch(62% .15 235), oklch(34% .12 262)); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform var(--move); }
+  .tilt div::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / .4), transparent 55%); opacity: 0; transition: opacity var(--fade); }
+  .tilt.on div { transition-duration: 90ms; transition-timing-function: linear; }
+  .tilt.on div::after { opacity: 1; }
+  /* 2 */
+  .price { position: relative; display: flex; align-items: baseline; gap: 10px; font-size: 52px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .price .number { display: inline-flex; }
+  .price .swap { width: 1ch; justify-content: center; }
+  .price small { font-size: 22px; font-weight: 600; color: var(--muted); }
+  /* 3 */
+  .state { min-width: 168px; }
+  /* 4 */
+  .glow { position: relative; display: grid; }
+  .glow .button { position: relative; }
+  .glow .light { position: absolute; inset: 0; border-radius: 24px; background: oklch(80% .12 82); filter: blur(18px); opacity: 0; }
+  .spark { position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; pointer-events: none; background: var(--tone); }
+  /* 5 */
+  .goo { position: relative; width: 220px; height: 170px; color: var(--surface); }
+  .goo > div { position: absolute; inset: 0; }
+  .goo-blobs { filter: url(#goo); }
+  .goo i, .goo button { position: absolute; left: 83px; bottom: 4px; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; }
+  .goo i { background: var(--ink); }
+  .goo .item { transform: scale(.7); transition: transform var(--bounce), opacity var(--fade); }
+  .goo button.item { opacity: 0; }
+  .goo.on .item { transform: translate(var(--x), var(--y)); }
+  .goo.on button.item { opacity: 1; }
+  .goo .plus svg { transition: transform var(--bounce); }
+  .goo.on .plus svg { transform: rotate(45deg); }
+  /* 6 */
+  .icon-swap { width: 76px; height: 76px; border-radius: 50%; background: var(--ink); color: var(--surface); display: grid; place-items: center; transition: transform var(--move); }
+  .icon-swap:active { transform: scale(.94); transition-duration: 80ms; }
+  .icon-swap svg { grid-area: 1 / 1; fill: currentColor; transition: transform var(--bounce), opacity var(--fade), filter var(--fade); }
+  .icon-swap:not(.on) svg:last-child, .icon-swap.on svg:first-child { transform: scale(.4); opacity: 0; filter: blur(4px); }
+  /* 7 */
+  .success { color: var(--good); stroke-width: 3; }
+  .success .ring { transform-box: fill-box; transform-origin: center; transform: rotate(-90deg); stroke-dasharray: 1 1; }
+  .success .track { fill: currentColor; opacity: .16; }
+  .tick { stroke-dasharray: 1; }
+  /* 8 */
+  .avatars { display: flex; }
+  .avatar { position: relative; width: 52px; height: 52px; margin-inline: -5px; }
+  .avatar b { display: grid; place-items: center; height: 100%; border-radius: 50%; border: 3px solid var(--surface); background: var(--tone); color: white; font-size: 15px; font-weight: 600; transition: transform var(--move); }
+  .avatar em { position: absolute; left: 50%; bottom: calc(100% + 18px); padding: 4px 10px; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: 14px; font-style: normal; white-space: nowrap; transform: translate(-50%, 8px) scale(.85); transform-origin: bottom; opacity: 0; pointer-events: none; transition: transform var(--move), opacity var(--fade); }
+  .avatar.on { z-index: 2; }
+  .avatar.on b { transform: translateY(-9px) scale(1.14); }
+  .avatar.on em { transform: translate(-50%, 0); opacity: 1; }
+  .avatar.on ~ .avatar b { transform: translateX(7px); }
+  .avatar:has(~ .on) b { transform: translateX(-7px); }
+  /* 10 */
+  .shake p { min-height: 24px; margin-top: 8px; font-size: 14px; color: var(--bad); }
+  .shake.wrong input { border-color: var(--bad); }
+  /* 11 */
+  .ghost { position: absolute; inset: 0; padding: 13px 17px; line-height: 24px; white-space: pre; pointer-events: none; }
+  .ghost span { display: inline-block; white-space: pre; }
+  .field input::placeholder { transition: opacity calc(200ms * var(--slow)) ease-out; }
+  .field:has(.ghost) input::placeholder { opacity: 0; }
+  .clear { position: absolute; right: 3px; top: 3px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); transition: transform var(--move), opacity var(--fade); }
+  .field input:placeholder-shown ~ .clear { opacity: 0; transform: scale(.5); pointer-events: none; }
+  /* 12 */
+  .load { width: min(260px, 100%); display: grid; }
+  .load > div { grid-area: 1 / 1; display: grid; grid-template-columns: 56px 1fr; gap: 6px 14px; align-content: center; transition: opacity calc(260ms * var(--slow)) ease-out, filter calc(260ms * var(--slow)) ease-out, transform var(--move); }
+  .load > div > :first-child { grid-row: span 2; width: 56px; height: 56px; border-radius: 14px; }
+  .load i { background: var(--raised); border-radius: 7px; height: 14px; align-self: center; animation: breathe 1.3s ease-in-out infinite alternate; }
+  .load i:last-child { width: 60%; }
+  .load .real > :first-child { background: linear-gradient(160deg, oklch(70% .14 60), oklch(52% .16 30)); }
+  .load strong { align-self: end; font-weight: 600; line-height: 1.3; }
+  .load small { font-size: 14px; color: var(--muted); }
+  .load:not(.on) .real { opacity: 0; filter: blur(6px); transform: scale(.97); }
+  .load.on .bones { opacity: 0; }
+  @keyframes breathe { to { opacity: .45; } }
+  /* 13 */
+  .reveal { font-size: 26px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; text-align: center; max-width: 11em; text-wrap: balance; }
+  .reveal span { display: inline-block; }
+  /* 14 */
+  .shimmer { font-size: 20px; font-weight: 600; color: transparent; background: linear-gradient(100deg, var(--muted) 42%, var(--surface) 50%, var(--muted) 58%) 100% 0 / 250% 100%; background-clip: text; -webkit-background-clip: text; animation: sweep calc(2s * var(--slow)) linear infinite; }
+  @keyframes sweep { to { background-position: 0 0; } }
+  /* 15 */
+  .organic { position: relative; width: min(260px, 100%); height: 170px; border-radius: 20px; overflow: hidden; background: var(--raised); isolation: isolate; }
+  .organic i { position: absolute; width: 190px; height: 150px; border-radius: 50%; background: var(--tone); filter: blur(30px); opacity: .6; animation: drift calc(var(--time) * var(--slow)) ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translate(var(--from)) scale(.8); } to { transform: translate(var(--to)) scale(1.25) rotate(50deg); } }
+  /* 16 */
+  .morph { position: relative; width: 200px; height: 190px; filter: drop-shadow(0 6px 16px rgb(0 0 0 / .12)); }
+  .morph .panel { position: absolute; inset: 0; padding: 7px; background: var(--raised); clip-path: inset(0 36px 146px 36px round 22px); transition: clip-path var(--move); }
+  .morph.on .panel { clip-path: inset(0 0 0 0 round 22px); }
+  .morph .panel button { width: 100%; height: 44px; padding-inline: 14px; border-radius: 15px; text-align: left; opacity: 0; transform: translateY(-10px); transition: opacity var(--fade), transform var(--move), background-color var(--fade); }
+  .morph.on .panel button { opacity: 1; transform: none; }
+  .morph .panel button:hover, .morph .panel button:active { background: var(--surface); }
+  .morph .trigger { position: absolute; left: 36px; top: 0; width: 128px; height: 44px; font-weight: 600; transition: opacity var(--fade), transform var(--move); }
+  .morph.on .trigger { opacity: 0; transform: scale(.9); pointer-events: none; }
+  /* 17 */
+  .toast-box { position: absolute; inset: 0 -16px; overflow: hidden; display: grid; place-items: center; }
+  .toast { position: absolute; inset: auto 16px 8px; min-height: 56px; padding-left: 16px; display: flex; align-items: center; justify-content: space-between; border-radius: 18px; background: var(--ink); color: var(--surface); font-size: 15px; font-weight: 600; touch-action: none; transform: translateY(calc(100% + 16px)) scale(.94); transition: transform var(--move); }
+  .toast.on { transform: none; }
+  .toast button { width: 52px; height: 52px; display: grid; place-items: center; }
+  /* 18 */
+  .like { display: flex; align-items: center; gap: 10px; min-height: 56px; padding-inline: 18px; border-radius: 28px; background: var(--raised); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .like .heart { position: relative; display: grid; place-items: center; }
+  .like svg { transition: fill var(--fade), stroke var(--fade); }
+  .like.on svg { fill: var(--heart); stroke: var(--heart); }
+  .like .dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--heart); }
+  /* 19 */
+  .learn { position: relative; height: 52px; padding: 0 26px 0 66px; font-weight: 600; text-align: left; transition: color var(--fade); }
+  .learn::before { content: ""; position: absolute; inset: 0; background: var(--ink); clip-path: inset(0 calc(100% - 52px) 0 0 round 26px); transition: clip-path var(--move); }
+  .learn svg { position: absolute; left: 14px; top: 14px; color: var(--surface); transition: transform var(--move); }
+  .learn span { position: relative; }
+  .learn.on { color: var(--surface); }
+  .learn.on::before { clip-path: inset(0 0 0 0 round 26px); }
+  .learn.on svg { transform: translateX(6px); }
+  /* 20 */
+  .check { display: flex; align-items: center; gap: 14px; min-height: 48px; font-size: 18px; cursor: pointer; }
+  .check input { position: absolute; opacity: 0; }
+  .check .box { position: relative; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--muted); display: grid; place-items: center; }
+  .check .box::before { content: ""; position: absolute; inset: -2px; border-radius: 9px; background: var(--accent); transform: scale(0); transition: transform var(--bounce); }
+  .check svg { position: relative; color: white; stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset calc(220ms * var(--slow)) ease-out; }
+  .check .text { position: relative; transition: color var(--fade); }
+  .check .text::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform var(--move); }
+  .check input:checked ~ .box::before { transform: none; }
+  .check input:checked ~ .box svg { stroke-dashoffset: 0; transition-delay: calc(80ms * var(--slow)); }
+  .check input:checked ~ .text { color: var(--muted); }
+  .check input:checked ~ .text::after { transform: none; }
+  .check input:focus-visible ~ .box { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* Loops stop when their card is off screen. */
+  .card:not(.visible) * { animation-play-state: paused; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { transition-duration: 1ms !important; transition-delay: 0s !important; animation: none !important; }
+    .shimmer { color: var(--muted); }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="goo"><feGaussianBlur stdDeviation="8"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/></filter>
+</svg>
+
+<header>
+  <h1>Approved motion</h1>
+  <p>The 19 interactions to copy from. Slow runs everything five times slower.</p>
+  <p id="reduced" hidden>Reduce Motion is on in your system settings, so most movement is switched off here.</p>
+</header>
+
+<main class="grid"></main>
+
+<button id="slow" type="button" aria-pressed="false">Slow</button>
+
+<script>
+const root = document.documentElement;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* ---------- Motion helpers ---------- */
+
+// The curves live in CSS, so transitions and scripted animations share the same motion.
+const curve = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+const move = { ms: parseFloat(curve("--spring-ms")), ease: curve("--spring") };
+const pop = { ms: parseFloat(curve("--pop-ms")), ease: curve("--pop") };
+const LEAVE = { ms: 140, ease: "ease-in" };
+let slow = 1;
+
+function animate(element, frames, { ms, ease }, delay = 0, fill = "backwards") {
+  const allowed = reducedMotion.matches
+    ? frames.map(({ opacity = 1, offset }) => ({ opacity, offset }))
+    : frames;
+  return element.animate(allowed, { duration: ms * slow, easing: ease, delay: delay * slow, fill });
+}
+
+function enter(element, from, timing, delay) {
+  return animate(element, [{ ...from, offset: 0 }], timing, delay);
+}
+
+function leave(element, to, timing = LEAVE, delay = 0) {
+  animate(element, [{ ...to, offset: 1 }], timing, delay, "both").finished.then(() => element.remove());
+}
+
+// Replaces the text in a .swap cell: the old text leaves upward, the new one arrives from below.
+function swapText(cell, text, delay = 0) {
+  if (cell.lastElementChild?.textContent === text) return;
+  for (const old of [...cell.children]) leave(old, { transform: "translateY(-45%) scale(.9)", opacity: 0, filter: "blur(4px)" }, LEAVE, delay);
+  const next = document.createElement("span");
+  next.textContent = text;
+  cell.append(next);
+  enter(next, { transform: "translateY(55%) scale(.8)", opacity: 0, filter: "blur(4px)" }, pop, delay);
+}
+
+// Swaps the digits that changed. When the number gets longer or shorter, the digits that stay and
+// the currency after them slide to their new place instead of snapping.
+function rollNumber(element, value) {
+  const digits = [...String(value)];
+  const movers = [...element.children, element.nextElementSibling].filter(Boolean);
+  const before = movers.map((mover) => mover.getBoundingClientRect().left);
+
+  while (element.children.length < digits.length) element.prepend(Object.assign(document.createElement("span"), { className: "swap" }));
+  while (element.children.length > digits.length) {
+    const extra = element.firstElementChild;
+    Object.assign(extra.style, { position: "absolute", left: `${extra.offsetLeft}px` });
+    element.parentElement.append(extra);
+    leave(extra, { transform: "translateY(-45%) scale(.9)", opacity: 0, filter: "blur(4px)" });
+  }
+
+  movers.forEach((mover, index) => {
+    if (mover.parentElement !== element && mover !== element.nextElementSibling) return;
+    mover.getAnimations().filter(({ id }) => id === "slide").forEach((slide) => slide.cancel());
+    const distance = before[index] - mover.getBoundingClientRect().left;
+    if (Math.abs(distance) > 0.5) enter(mover, { transform: `translateX(${distance}px)` }, move).id = "slide";
+  });
+  digits.forEach((digit, index) => swapText(element.children[index], digit, index * 35));
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms * slow));
+
+function hoverOrTap(element) {
+  element.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && element.classList.add("on"));
+  element.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && element.classList.remove("on"));
+  element.addEventListener("click", (event) => event.pointerType !== "mouse" && element.classList.toggle("on"));
+}
+
+async function peek(element) {
+  element.classList.add("on");
+  await wait(1300);
+  element.classList.remove("on");
+}
+
+const icon = (path, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+const CLOSE = '<path d="M6 6l12 12M18 6L6 18"/>';
+const HEART = '<path d="M12 20s-7.5-4.6-9-9.2C2 7.4 4.200 4.500 7.300 4.500c2 0 3.700 1.100 4.700 2.900 1-1.800 2.700-2.900 4.700-2.900 3.100 0 5.300 2.900 4.300 6.300C19.500 15.400 12 20 12 20z"/>';
+
+const TICK = '<path class="tick" d="M15.500 24.500l6 6 11.500-12.500" pathLength="1"/>';
+const GOLD = ["oklch(80% .12 82)", "oklch(88% .08 90)", "oklch(70% .11 70)"];
+
+/* ---------- The demos. setup() receives the stage and returns what Play does. ---------- */
+
+const DEMOS = [
+  {
+    name: "3D tilt",
+    hint: "Move over the card, or drag sideways on a phone.",
+    html: '<div class="tilt"><div>Home shirt<br>2027</div></div>',
+    setup(stage) {
+      const tilt = stage.querySelector(".tilt");
+      const lean = (x, y) => {
+        tilt.classList.add("on");
+        tilt.style.setProperty("--ry", `${(x - 0.5) * 26}deg`);
+        tilt.style.setProperty("--rx", `${(0.5 - y) * 26}deg`);
+        tilt.style.setProperty("--gx", `${x * 100}%`);
+        tilt.style.setProperty("--gy", `${y * 100}%`);
+      };
+      const rest = () => {
+        tilt.classList.remove("on");
+        tilt.style.setProperty("--rx", "0deg");
+        tilt.style.setProperty("--ry", "0deg");
+      };
+      tilt.addEventListener("pointermove", (event) => {
+        const box = tilt.getBoundingClientRect();
+        lean((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+      });
+      for (const name of ["pointerleave", "pointercancel"]) tilt.addEventListener(name, rest);
+      return async () => {
+        for (let step = 0; step <= 40; step++) {
+          lean(0.5 + Math.sin(step / 6.4) * 0.45, 0.5 - Math.cos(step / 6.4) * 0.45);
+          await wait(28);
+        }
+        rest();
+      };
+    },
+  },
+  {
+    name: "Number pop-in",
+    hint: "Every digit has the same width. A longer price slides open.",
+    html: '<div class="stack"><div class="price"><span class="number"></span><small>DH</small></div><button class="button" type="button">Change price</button></div>',
+    setup(stage) {
+      const prices = [249, 299, 1290, 1117, 349];
+      let index = 0;
+      const price = stage.querySelector(".number");
+      rollNumber(price, prices[0]);
+      const play = () => rollNumber(price, prices[++index % prices.length]);
+      stage.querySelector("button").addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Text state swaps",
+    hint: "One button goes through three states.",
+    html: '<button class="button state" type="button"><span class="swap"><span>Send order</span></span></button>',
+    setup(stage) {
+      const label = stage.querySelector(".swap");
+      let run = 0;
+      const play = async () => {
+        const current = ++run;
+        for (const [text, pause] of [["Sending", 1100], ["Sent", 1500], ["Send order", 0]]) {
+          swapText(label, text);
+          await wait(pause);
+          if (current !== run) return;
+        }
+      };
+      stage.querySelector("button").addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Celebration: warm glow",
+    hint: "The button lights up and a few gold sparks drift off.",
+    html: '<div class="glow"><i class="light"></i><button class="button state" type="button"><span class="swap"><span>Place order</span></span></button></div>',
+    setup(stage) {
+      const label = stage.querySelector(".swap");
+      const light = stage.querySelector(".light");
+      let run = 0;
+      const play = async () => {
+        const current = ++run;
+        swapText(label, "Order placed");
+        animate(light, [{ opacity: 0, transform: "scale(.9)" }, { opacity: 0.6, offset: 0.25 }, { opacity: 0, transform: "scale(1.3, 1.7)" }], { ms: 1400, ease: "ease-out" });
+        if (!reducedMotion.matches) {
+          for (let count = 0; count < 16; count++) {
+            const spark = Object.assign(document.createElement("i"), { className: "spark" });
+            spark.style.setProperty("--tone", GOLD[count % GOLD.length]);
+            spark.style.setProperty("--size", `${3 + Math.random() * 3}px`);
+            stage.append(spark);
+            const angle = ((count + Math.random() * 0.6) / 16) * Math.PI * 2;
+            const reach = 26 + Math.random() * 26;
+            // Sparks start on the button's edge, so none of them crosses the label.
+            const at = (distance, size) => `translate(${Math.cos(angle) * (82 + distance)}px, ${Math.sin(angle) * (24 + distance)}px) scale(${size})`;
+            animate(spark, [{ transform: at(0, 0), opacity: 0 }, { transform: at(reach * 0.7, 1), opacity: 1, offset: 0.35 }, { transform: at(reach, 0.3), opacity: 0 }], { ms: 1100 + Math.random() * 400, ease: "cubic-bezier(.16,1,.3,1)" }, Math.random() * 120).finished.then(() => spark.remove());
+          }
+        }
+        await wait(2600);
+        if (current === run) swapText(label, "Place order");
+      };
+      stage.querySelector("button").addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Gooey plus reveal",
+    hint: "Actions split off from the plus like liquid.",
+    html: (() => {
+      const items = [
+        ["Camera", "-68px", "-44px", '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>'],
+        ["Photo", "0px", "-88px", '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M5 17l5-5 4 4 2-2 3 3"/>'],
+        ["Note", "68px", "-44px", '<path d="M5 19l1-4L16 5l3 3L9 18z"/>'],
+      ];
+      const place = (x, y) => `class="item" style="--x:${x};--y:${y}"`;
+      return `<div class="goo">
+        <div class="goo-blobs"><i></i>${items.map(([, x, y]) => `<i ${place(x, y)}></i>`).join("")}</div>
+        <div>${items.map(([name, x, y, path]) => `<button type="button" inert aria-label="${name}" ${place(x, y)}>${icon(path, 22)}</button>`).join("")}
+        <button class="plus" type="button" aria-label="Add" aria-expanded="false">${icon('<path d="M12 5v14M5 12h14"/>', 26)}</button></div></div>`;
+    })(),
+    setup(stage) {
+      const goo = stage.querySelector(".goo");
+      const plus = stage.querySelector(".plus");
+      const play = () => {
+        const open = goo.classList.toggle("on");
+        plus.setAttribute("aria-expanded", open);
+        for (const item of stage.querySelectorAll("button.item")) item.inert = !open;
+      };
+      for (const button of stage.querySelectorAll("button")) button.addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Icon swap",
+    hint: "Play turns into pause.",
+    html: `<button class="icon-swap" type="button" aria-label="Play or pause">${icon('<path d="M8 5.500v13l10.500-6.500z"/>', 32)}${icon('<path d="M8 6v12M16 6v12" stroke-width="4"/>', 32)}</button>`,
+    setup(stage) {
+      const button = stage.querySelector("button");
+      const play = () => button.classList.toggle("on");
+      button.addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Success: loader becomes check",
+    hint: "The spinner never stops. It closes into the ring.",
+    html: `<div class="stack"><svg class="success" width="84" height="84" viewBox="0 0 48 48" aria-hidden="true"><circle class="track" cx="24" cy="24" r="20"/><circle class="ring" cx="24" cy="24" r="20" pathLength="1"/>${TICK}</svg><button class="button" type="button">Pay</button></div>`,
+    setup(stage) {
+      const [track, ring, check] = stage.querySelector("svg").children;
+      const play = () => {
+        // The second turn starts at the speed the first one ends with, so the spin slows without a jerk.
+        animate(ring, [
+          { transform: "rotate(-90deg)", easing: "linear" },
+          { transform: "rotate(360deg)", offset: 0.6, easing: "cubic-bezier(.25,.28,.4,1)" },
+          { transform: "rotate(630deg)" },
+        ], { ms: 1600, ease: "linear" });
+        animate(ring, [
+          { strokeDasharray: "0.02 1", easing: "ease-out" },
+          { strokeDasharray: "0.28 1", offset: 0.25 },
+          { strokeDasharray: "0.28 1", offset: 0.55, easing: "cubic-bezier(.5,0,.2,1)" },
+          { strokeDasharray: "1 1" },
+        ], { ms: 1600, ease: "linear" });
+        enter(track, { fillOpacity: 0 }, { ms: 500, ease: "ease-out" }, 1350);
+        animate(check, [{ strokeDashoffset: 1, opacity: 0 }, { opacity: 1, offset: 0.15 }, { strokeDashoffset: 0, opacity: 1 }], { ms: 480, ease: "cubic-bezier(.3,0,.1,1)" }, 1400);
+      };
+      stage.querySelector("button").addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Avatar group hover",
+    hint: "Hover or tap one face. The others make room.",
+    html: `<div class="avatars">${[["Adam", 30], ["Lina", 150], ["Omar", 245], ["Sara", 350], ["Yanis", 75]]
+      .map(([name, hue]) => `<button class="avatar" type="button" style="--tone:oklch(52% .14 ${hue})" aria-label="${name}"><em>${name}</em><b>${name.slice(0, 2)}</b></button>`).join("")}</div>`,
+    setup(stage) {
+      const group = stage.querySelector(".avatars");
+      const faces = [...group.children];
+      const choose = (chosen) => faces.forEach((face) => face.classList.toggle("on", face === chosen));
+      for (const face of faces) {
+        face.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && choose(face));
+        face.addEventListener("click", () => choose(face));
+      }
+      group.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && choose(null));
+      return async () => {
+        for (const face of faces) {
+          choose(face);
+          await wait(380);
+        }
+        choose(null);
+      };
+    },
+  },
+  {
+    name: "Error state shake",
+    hint: "Short, sideways, and it dies out fast.",
+    html: '<div class="stack"><div class="field shake"><input aria-label="Phone number" value="06 12" inputmode="tel"><p role="alert"></p></div><button class="button" type="button">Continue</button></div>',
+    setup(stage) {
+      const field = stage.querySelector(".shake");
+      const input = field.querySelector("input");
+      const message = field.querySelector("p");
+      const play = () => {
+        field.classList.add("wrong");
+        message.textContent = "Phone number needs 10 digits";
+        enter(message, { opacity: 0, transform: "translateY(-6px)" }, move);
+        const steps = [0, -9, 8, -6, 4, -2, 0];
+        animate(input, steps.map((x) => ({ transform: `translateX(${x}px)`, easing: "ease-in-out" })), { ms: 420, ease: "linear" });
+      };
+      input.addEventListener("input", () => {
+        field.classList.remove("wrong");
+        message.textContent = "";
+      });
+      stage.querySelector("button").addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Input clear with dissolve",
+    hint: "Press the cross. Play fills it again.",
+    html: `<div class="field"><input aria-label="Search" placeholder="Search clubs" value="Raja Casablanca"><button class="clear" type="button" aria-label="Clear">${icon(CLOSE, 20)}</button></div>`,
+    setup(stage) {
+      const input = stage.querySelector("input");
+      const clear = () => {
+        const ghost = Object.assign(document.createElement("div"), { className: "ghost" });
+        const letters = [...input.value].map((letter) => Object.assign(document.createElement("span"), { textContent: letter }));
+        ghost.append(...letters);
+        input.value = "";
+        input.after(ghost);
+        letters.forEach((letter, index) =>
+          leave(letter, { opacity: 0, filter: "blur(7px)", transform: `translate(${Math.random() * 14 - 2}px, ${-6 - Math.random() * 16}px) scale(1.25)` }, { ms: 380, ease: "ease-out" }, (letters.length - index) * 14),
+        );
+        setTimeout(() => ghost.remove(), (380 + letters.length * 14) * slow);
+      };
+      stage.querySelector("button").addEventListener("click", () => {
+        clear();
+        input.focus();
+      });
+      return () => {
+        if (input.value) clear();
+        else input.value = "Raja Casablanca";
+      };
+    },
+  },
+  {
+    name: "Skeleton loader and reveal",
+    hint: "Content sharpens into the same place.",
+    html: '<div class="load on"><div class="bones" aria-hidden="true"><i style="height:56px"></i><i></i><i></i></div><div class="real"><span></span><strong>Amber wood, 50 ml</strong><small>Arrives tomorrow</small></div></div>',
+    setup(stage) {
+      const load = stage.querySelector(".load");
+      let run = 0;
+      return async () => {
+        const current = ++run;
+        load.classList.remove("on");
+        await wait(1600);
+        if (current === run) load.classList.add("on");
+      };
+    },
+  },
+  {
+    name: "Text reveal",
+    hint: "Words rise into focus one after another.",
+    html: `<p class="reveal">${"Wear your club, even on quiet days".split(" ").map((word) => `<span>${word}</span>`).join(" ")}</p>`,
+    setup: (stage) => () =>
+      [...stage.querySelectorAll("span")].forEach((word, index) =>
+        enter(word, { opacity: 0, filter: "blur(8px)", transform: "translateY(60%)" }, { ms: move.ms * 1.3, ease: move.ease }, index * 55),
+      ),
+  },
+  {
+    name: "Shimmer text",
+    hint: "Loops while something is working.",
+    html: '<p class="shimmer">Finding your parcel</p>',
+    setup: (stage) => () => stage.querySelector("p").getAnimations().forEach((animation) => (animation.currentTime = 0)),
+  },
+  {
+    name: "Organic shimmer",
+    hint: "Soft color drifts while an image loads.",
+    html: `<div class="organic">
+      <i style="--tone:oklch(75% .12 235);--time:5s;--from:-60px,-50px;--to:110px,30px"></i>
+      <i style="--tone:oklch(84% .1 75);--time:7s;--from:130px,70px;--to:-30px,-20px"></i>
+      <i style="--tone:oklch(80% .1 175);--time:6s;--from:20px,100px;--to:90px,-70px"></i></div>`,
+    setup: (stage) => () => {
+      for (const blob of stage.querySelectorAll("i")) blob.getAnimations().forEach((animation) => (animation.currentTime = 0));
+    },
+  },
+  {
+    name: "Dropdown menu morph",
+    hint: "The button itself grows into the menu.",
+    html: '<div class="morph"><div class="panel" inert><button type="button">Newest first</button><button type="button">Lowest price</button><button type="button">Highest price</button><button type="button">Best selling</button></div><button class="trigger" type="button" aria-expanded="false">Sort by</button></div>',
+    setup(stage) {
+      const morph = stage.querySelector(".morph");
+      const panel = morph.querySelector(".panel");
+      const trigger = morph.querySelector(".trigger");
+      const toggle = (open) => {
+        morph.classList.toggle("on", open);
+        panel.inert = !open;
+        trigger.setAttribute("aria-expanded", open);
+      };
+      const isOpen = () => morph.classList.contains("on");
+      trigger.addEventListener("click", () => {
+        toggle(true);
+        panel.firstElementChild.focus({ preventScroll: true });
+      });
+      panel.addEventListener("click", () => {
+        toggle(false);
+        trigger.focus({ preventScroll: true });
+      });
+      morph.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !isOpen()) return;
+        toggle(false);
+        trigger.focus({ preventScroll: true });
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (!event.target.closest(".morph, .play")) toggle(false);
+      });
+      return () => toggle(!isOpen());
+    },
+  },
+  {
+    name: "Toast open/close",
+    hint: "Drag it down to close. It follows your finger.",
+    html: `<div class="toast-box"><button class="button" type="button">Add to cart</button><div class="toast" role="status"><span>Added to your cart</span><button type="button" aria-label="Close" inert>${icon(CLOSE, 18)}</button></div></div>`,
+    setup(stage) {
+      const toast = stage.querySelector(".toast");
+      const closeButton = toast.querySelector("button");
+      let timer;
+      let drag = null;
+      const toggle = (open) => {
+        clearTimeout(timer);
+        toast.classList.toggle("on", open);
+        closeButton.inert = !open;
+        if (open) timer = setTimeout(() => toggle(false), 3200 * slow);
+      };
+      toast.addEventListener("pointerdown", (event) => {
+        if (event.target.closest("button")) return;
+        clearTimeout(timer);
+        toast.setPointerCapture(event.pointerId);
+        drag = { start: event.clientY, last: event.clientY, time: event.timeStamp, speed: 0 };
+        toast.style.transition = "none";
+      });
+      toast.addEventListener("pointermove", (event) => {
+        if (!drag) return;
+        const distance = event.clientY - drag.start;
+        drag.speed = (event.clientY - drag.last) / Math.max(event.timeStamp - drag.time, 1);
+        drag.last = event.clientY;
+        drag.time = event.timeStamp;
+        // Pulling up resists, because there is nowhere to go.
+        toast.style.transform = `translateY(${distance > 0 ? distance : distance * 0.2}px)`;
+      });
+      const release = () => {
+        if (!drag) return;
+        const close = drag.last - drag.start > 28 || drag.speed > 0.4;
+        drag = null;
+        toast.style.transition = "";
+        toast.style.transform = "";
+        toggle(!close);
+      };
+      toast.addEventListener("pointerup", release);
+      toast.addEventListener("pointercancel", release);
+      closeButton.addEventListener("click", () => toggle(false));
+      stage.querySelector(".button").addEventListener("click", () => toggle(true));
+      return () => toggle(!toast.classList.contains("on"));
+    },
+  },
+  {
+    name: "Like button",
+    hint: "Loud when you like, quiet when you undo.",
+    html: `<button class="like" type="button" aria-pressed="false" aria-label="Like"><span class="heart">${icon(HEART, 28)}</span><span class="number"></span></button>`,
+    setup(stage) {
+      const button = stage.querySelector("button");
+      const heart = stage.querySelector(".heart");
+      const number = stage.querySelector(".number");
+      rollNumber(number, 128);
+      const play = () => {
+        const liked = button.classList.toggle("on");
+        button.setAttribute("aria-pressed", liked);
+        rollNumber(number, liked ? 129 : 128);
+        enter(heart.firstElementChild, { transform: `scale(${liked ? 0.5 : 0.85})` }, liked ? pop : move);
+        if (!liked || reducedMotion.matches) return;
+        for (let count = 0; count < 7; count++) {
+          const dot = Object.assign(document.createElement("i"), { className: "dot" });
+          heart.append(dot);
+          const angle = (count / 7) * Math.PI * 2 - Math.PI / 2;
+          const reach = (distance, size) => `translate(${Math.cos(angle) * distance}px, ${Math.sin(angle) * distance}px) scale(${size})`;
+          animate(dot, [{ transform: reach(10, 1) }, { transform: reach(28, 0) }], { ms: 480, ease: "cubic-bezier(.16,1,.3,1)" }, 50).finished.then(() => dot.remove());
+        }
+      };
+      button.addEventListener("click", play);
+      return play;
+    },
+  },
+  {
+    name: "Learn more hover",
+    hint: "The circle stretches to hold the label.",
+    html: `<button class="learn" type="button">${icon('<path d="M5 12h13M13 7l5 5-5 5"/>')}<span>Learn more</span></button>`,
+    setup(stage) {
+      const button = stage.querySelector("button");
+      hoverOrTap(button);
+      return () => peek(button);
+    },
+  },
+  {
+    name: "Checkbox check",
+    hint: "Fill, check, then the line.",
+    html: `<label class="check"><input type="checkbox"><span class="box"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5 9-10.500" pathLength="1"/></svg></span><span class="text">Pack the order</span></label>`,
+    setup: (stage) => () => stage.querySelector("input").click(),
+  },
+];
+
+/* ---------- Page ---------- */
+
+const visibility = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) target.classList.toggle("visible", isIntersecting);
+});
+
+for (const { name, hint, html, setup } of DEMOS) {
+  const card = document.createElement("article");
+  card.className = "card";
+  card.innerHTML = `
+    <div class="card-head"><h2>${name}</h2><button class="play" type="button" aria-label="Play ${name}">Play</button></div>
+    <p class="hint">${hint}</p>
+    <div class="stage">${html}</div>`;
+  document.querySelector("main").append(card);
+  visibility.observe(card);
+  card.querySelector(".play").addEventListener("click", setup(card.querySelector(".stage")));
+}
+
+const slowButton = document.querySelector("#slow");
+slowButton.addEventListener("click", () => {
+  slow = slow === 1 ? 5 : 1;
+  root.style.setProperty("--slow", slow);
+  slowButton.setAttribute("aria-pressed", slow !== 1);
+});
+
+document.querySelector("#reduced").hidden = !reducedMotion.matches;
+</script>
+</body>
+</html>
