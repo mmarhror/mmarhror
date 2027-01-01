@@ -82,6 +82,27 @@ The user likes screens built from islands: separate rounded panels on a plain ba
 .column > .fill { flex-grow: 1; } /* one per column */
 ```
 
+When islands are added, removed, moved or resized, each one glides to its new place and size while the others make room. The user approved this motion. Use View Transitions, so the browser moves pictures of the islands and the layout itself never animates:
+
+```css
+.island { view-transition-name: var(--name); } /* one stable name per island, such as customer */
+::view-transition-group(*) { animation-duration: var(--spring-ms); animation-timing-function: var(--spring); }
+/* Content keeps its size and is cut at the edge, so text never stretches. */
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 200ms; height: 100%; object-fit: none; object-position: top left; overflow: clip; }
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
+```
+
+```js
+if (document.startViewTransition) document.startViewTransition(update);
+else update();
+```
+
+In React, the update must reach the page inside that callback: wrap the state change in `flushSync`, or use the framework's own view transition support. In right-to-left pages use `object-position: top right`. Use it for changes the user makes, not for live data that refreshes by itself.
+
 Before finishing, measure the top of the first island and the bottom of the last one in each column. The difference must be 0px, with short and with long content.
 
 ## Craft details
