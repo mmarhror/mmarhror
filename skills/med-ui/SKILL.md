@@ -63,6 +63,52 @@ Rejected by the user, do not bring back: fanning card stack, multicolor confetti
 9. It works without instructions. Remove anything that does no job.
 10. The best polish goes to the key moment and the ending, such as order placed.
 
+## Islands
+
+The user likes screens built from islands: separate rounded panels on a plain background. The edges must line up. Exact gap sizes matter less, so use the project's own spacing.
+
+- Columns side by side start on the same line and end on the same line, whatever the number of islands. With 5 islands in 2 columns, the 3 on the left and the 2 on the right share one top edge and one bottom edge.
+- The gap between islands is the same number everywhere, across and down.
+- First split the islands so both columns are nearly the same height. If more than about 100px is left over, move an island to the other column.
+- Then one island in the shorter column grows to fill the rest. Pick the one that looks right with extra room: a list, a history, a note or a total. Short facts such as name and phone stay compact.
+- Text stays at the top of an island that grew. A total or a button sits at its bottom.
+- A list that could get very long shows its first rows and a "Show all" button, so it cannot stretch the other column.
+- Never fake the line with fixed heights. Loading screens follow the same edges.
+- On phones the islands stack in one column at their natural height, most important first.
+
+```css
+.islands { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); } /* no align-items: start */
+.column { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.column > .fill { flex-grow: 1; } /* one per column */
+```
+
+Before finishing, measure the top of the first island and the bottom of the last one in each column. The difference must be 0px, with short and with long content.
+
+## Craft details
+
+Type
+- Tighten letter spacing only on large headings: about -0.02em from 28px up. Leave body text at 0, and never space Arabic.
+- Headings use a line height of 1.1 to 1.25.
+- Keep paragraphs to about 65 characters per line.
+- No single word alone on the last line: `text-wrap: balance` on headings, `text-wrap: pretty` on paragraphs.
+- Fonts used side by side must look the same size. Compare the height of their small letters, and adjust Arabic against Latin by eye.
+- Numbers that change or line up in a column use `font-variant-numeric: tabular-nums`.
+
+Layout
+- Center by eye, not only by math: move a play triangle slightly toward its point, and give the icon side of a button about 2px less padding than the text side.
+- Touch targets are at least 44px, even when the visible shape is smaller.
+- Reserve space for images, errors and loading content, so nothing jumps.
+- Bars fixed to a screen edge add `env(safe-area-inset-*)` to their padding.
+- Write new colors in OKLCH. Colors that should carry equal weight share the same lightness.
+
+Behavior
+- A control looks like what it does: buttons look pressable, fields look fillable, plain text does not look like either.
+- More than about 10 options, such as cities, get a searchable list instead of a plain dropdown.
+- Small reversible actions show their result at once and undo it with a message if saving fails. Never do this for payments or placing an order.
+- Menus, dialogs and tooltips grow from the control that opened them and close back into it.
+- When a picture or card opens its own page, it travels there instead of vanishing and reappearing. Use View Transitions.
+- Items arriving together start 40ms apart, for the first five only.
+
 ## Fitting it into a project
 
 - Keep the project's colors, fonts and radii. The reference page's look is only a neutral stage; take its motion.
